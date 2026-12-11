@@ -1,6 +1,6 @@
 (() => {
   // Must match <meta name="app-version"> in index.html and VERSION in sw.js (tests/version.test.js checks).
-  const APP_VERSION = 'fuellog-v17';
+  const APP_VERSION = 'fuellog-v18';
   // Right after an update, the browser can still hand out an older index.html from its cache while this file is new.
   // The page then lacks parts this code needs, so fetch the new page and reload (once).
   const reloadKey = 'fuelLogReloaded';
@@ -1371,13 +1371,14 @@
           return `<div class="swipe" data-id="${esc(x.id)}"><button class="del" tabindex="-1">Delete</button>
             <div class="front" role="button" tabindex="0" aria-label="Edit fill-up on ${fmtDate(x.date)}">
               <div class="t">${fmtDay(x.date)}${x.hasReceipt ? '<button class="rcpt" aria-label="View receipt" title="View receipt">🧾</button>' : ''}${tags.join('')}</div>
-              <div class="amt">${rm(x.total)}</div>
+              <div class="amt">${rm(x.total)}<span class="editmark" aria-hidden="true">✎</span></div>
               <div class="m">${meta}</div>
               <div class="eff">${leg ? effText(leg.kmpl) : ''}</div>
             </div></div>`;
         }).join('') + '</div></div>';
     }).join('');
-    $$('#historyList .swipe').forEach(bindSwipe);
+    // Wrap the call: forEach would pass the index and list as the edit and delete handlers.
+    $$('#historyList .swipe').forEach(r => bindSwipe(r));
   }
 
   let openRow = null;

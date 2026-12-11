@@ -282,6 +282,7 @@ details.ocr pre { white-space: pre-wrap; max-height: 160px; overflow: auto; back
 .front .t { font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .front .m { color: var(--muted); font-size: 13px; }
 .front .amt { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.front .editmark { margin-left: 6px; color: var(--muted); font-weight: 400; font-size: 13px; }
 .front .eff { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--accent); }
 .rcpt { border: 0; background: none; padding: 6px; margin: -6px -2px; font-size: 15px; line-height: 1; cursor: zoom-in; }
 .front .t { flex-wrap: wrap; min-width: 0; }
