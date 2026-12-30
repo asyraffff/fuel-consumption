@@ -1,6 +1,6 @@
 (() => {
   // Must match <meta name="app-version"> in index.html and VERSION in sw.js (tests/version.test.js checks).
-  const APP_VERSION = 'fuellog-v20';
+  const APP_VERSION = 'fuellog-v21';
   // Right after an update, the browser can still hand out an older index.html from its cache while this file is new.
   // The page then lacks parts this code needs, so fetch the new page and reload (once).
   const reloadKey = 'fuelLogReloaded';
@@ -174,8 +174,8 @@
   function renderTitle() {
     const multi = settings.vehicles.length > 1;
     $('#topTitle').innerHTML = view === 'add' ? ($('#f-id').value ? 'Edit fill-up' : 'Isi minyak' + (multi ? ` <small class="sub">· ${esc(veh().name)}</small>` : ''))
-            : multi ? `<button class="vehbtn" id="vehBtn" aria-haspopup="dialog"><img src="icons/icon-192.png" alt="">${esc(veh().name)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>`
-      : { stats: 'Stats', history: 'History', settings: 'Settings' }[view] || '<img src="icons/icon-192.png" alt="">Fuel Log';
+            : multi ? `<button class="vehbtn" id="vehBtn" aria-haspopup="dialog"><img src="icons/icon.svg" alt="">${esc(veh().name)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>`
+      : { stats: 'Stats', history: 'History', settings: 'Settings' }[view] || '<img src="icons/icon.svg" alt="">Fuel Log';
   }
   function switchVehicle(id) {
     settings.current = id; saveSettings(); resetForm(); $('#savedNote').hidden = true;
@@ -1020,6 +1020,9 @@
     }
     download(file.name, file); return 'downloaded';
   }
+  async function drawLogo(g, x, y, size) {
+    try { const i = new Image(); i.src = 'icons/icon-512.png'; await i.decode(); g.drawImage(i, x, y, size, size); } catch {} // the picture is fine without it
+  }
   function reportData() {
     const p = settings.period, s = sorted(), ps = s.filter(x => inPeriod(x.date, p)), pc = myCosts().filter(c => inPeriod(c.date, p));
     const fuel = ps.reduce((a, x) => a + x.total, 0), litres = ps.reduce((a, x) => a + x.litres, 0), other = pc.reduce((a, c) => a + c.amount, 0);
@@ -1049,10 +1052,11 @@
     const H = 330 + rows.reduce((t, r) => t + (r[2] ? 126 : 92), 0) + 40 + (stats.length ? stats.length * 74 + 66 : 0) + (showBars ? 380 : 0) + 120;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
     if (LANG === 'ms') { const ft = g.fillText.bind(g); g.fillText = (t, x, y) => ft(T(t), x, y); }
-    const C = { bg: '#eef2f0', card: '#ffffff', text: '#111827', muted: '#6b7280', line: '#e5e7eb', accent: '#0f766e', other: '#d97706' };
+    const C = { bg: '#eef3f4', card: '#ffffff', text: '#111827', muted: '#6b7280', line: '#e5e7eb', accent: '#0a6573', other: '#f0a500' };
     const font = (w, sz) => g.font = `${w} ${sz}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
     g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
     g.fillStyle = C.card; g.beginPath(); g.roundRect(32, 32, W - 64, H - 64, 36); g.fill();
+    await drawLogo(g, W - P - 76, 80, 76);
     let y = P + 60;
     g.fillStyle = C.muted; font(600, 32); g.fillText('Fuel Log report · ' + d.label, P, y);
     y += 70; g.fillStyle = C.text; font(800, 60); g.fillText(veh().name, P, y);
@@ -1226,30 +1230,31 @@
     if (LANG === 'ms') { const ft = g.fillText.bind(g); g.fillText = (t, x, y, m) => ft(T(t), x, y, m); }
     const font = (w, sz) => g.font = w + ' ' + sz + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     const fit = (t, max) => { let s = String(t); while (s.length > 3 && g.measureText(s).width > max) s = s.slice(0, -2); return s === String(t) ? s : s.trimEnd() + '…'; };
-    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b3d39'); bg.addColorStop(1, '#0f766e');
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b2e38'); bg.addColorStop(1, '#0a5160');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.arc(W - 90, 120, 260, 0, Math.PI * 2); g.fill();
+    await drawLogo(g, W - P - 92, 48, 92);
     let y = P + 40;
-    g.fillStyle = '#99f6e4'; font(700, 34); g.fillText(L2('YEAR IN REVIEW · ', 'TAHUN ANDA · ') + d.year, P, y);
+    g.fillStyle = '#ffd76a'; font(700, 34); g.fillText(L2('YEAR IN REVIEW · ', 'TAHUN ANDA · ') + d.year, P, y);
     y += 74; g.fillStyle = '#fff'; font(800, 64); g.fillText(fit(veh().name, W - 2 * P), P, y);
     y += 150; font(850, 132); g.fillText(rm(d.spent), P, y);
-    y += 56; g.fillStyle = '#ccfbf1'; font(500, 36); g.fillText(L2('spent on fuel', 'dibelanjakan untuk minyak'), P, y);
+    y += 56; g.fillStyle = '#d3e6ea'; font(500, 36); g.fillText(L2('spent on fuel', 'dibelanjakan untuk minyak'), P, y);
     y += 60;
     const tw = (W - 2 * P - 24) / 2;
     tiles.forEach(([k, v, sub], i) => {
       const x = P + (i % 2) * (tw + 24), ty = y + Math.floor(i / 2) * (TH + 24);
       g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(x, ty, tw, TH, 26); g.fill();
-      g.fillStyle = '#99f6e4'; font(600, 28); g.fillText(fit(k, tw - 56), x + 28, ty + 50);
+      g.fillStyle = '#ffd76a'; font(600, 28); g.fillText(fit(k, tw - 56), x + 28, ty + 50);
       g.fillStyle = '#fff'; font(750, 46); g.fillText(fit(v, tw - 56), x + 28, ty + 106);
-      if (sub) { g.fillStyle = '#ccfbf1'; font(500, 26); g.fillText(fit(sub, tw - 56), x + 28, ty + 146); }
+      if (sub) { g.fillStyle = '#d3e6ea'; font(500, 26); g.fillText(fit(sub, tw - 56), x + 28, ty + 146); }
     });
     y += rows * (TH + 24) + 50;
-    g.fillStyle = '#99f6e4'; font(600, 30); g.fillText(L2('Fuel per month', 'Minyak setiap bulan'), P, y);
+    g.fillStyle = '#ffd76a'; font(600, 30); g.fillText(L2('Fuel per month', 'Minyak setiap bulan'), P, y);
     const max = Math.max(...d.months, 1), top = y + 30, base = top + 200, bw = (W - 2 * P) / 12;
     d.months.forEach((v, i) => {
       const h = Math.max(v > 0 ? 6 : 2, v / max * 190), x = P + i * bw + bw * 0.16, w = bw * 0.68;
-      g.fillStyle = i === d.busiest && v > 0 ? '#fbbf24' : 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(x, base - h, w, h, 8); g.fill();
-      g.fillStyle = '#ccfbf1'; font(500, 22); g.textAlign = 'center'; g.fillText(MON[i], x + w / 2, base + 34); g.textAlign = 'left';
+      g.fillStyle = i === d.busiest && v > 0 ? '#ffc629' : 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(x, base - h, w, h, 8); g.fill();
+      g.fillStyle = '#d3e6ea'; font(500, 22); g.textAlign = 'center'; g.fillText(MON[i], x + w / 2, base + 34); g.textAlign = 'left';
     });
     if (d.months[d.busiest] > 0) { g.fillStyle = '#fde68a'; font(600, 28); g.textAlign = 'right';
       g.fillText(L2('Most: ', 'Paling banyak: ') + MON[d.busiest] + ' · ' + rm(d.months[d.busiest]), W - P, y); g.textAlign = 'left'; }

@@ -1,4 +1,6 @@
-# ⛽ Fuel Log
+<img src="icons/icon.svg" alt="Fuel Log logo" width="96">
+
+# Fuel Log
 
 A simple, phone-first app for logging every time you **isi minyak**: scan the receipt, note the odometer and fuel gauge, and see your fuel consumption and how much you spend.
 
@@ -152,7 +154,7 @@ tests/                     Tests (node --test)
 .github/workflows/         Tests on every push; station list update every month
 sw.js                      Service worker: offline support and caching
 manifest.webmanifest       App name, colours, icons and home-screen shortcuts
-icons/                     App icons
+icons/                     App logo (drawn by tools/build-icons.mjs)
 ```
 
 **Adding text:** write it in English in `index.html` or `js/app.js`, then add the same text with its Malay translation to `MS` in `js/i18n.js`. Anything missing just shows in English.
