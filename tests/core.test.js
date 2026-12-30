@@ -257,3 +257,30 @@ test('usual amounts: your round figures first, then common ones', () => {
   const s = [60, 60, 60, 20, 20, 63.68].map(total => ({ total }));
   assert.deepEqual(C.usualAmounts(s), [20, 30, 50, 60]);
 });
+
+test('BUDI95 receipt: the full price before subsidy becomes what was paid', () => {
+  const paid = raw => C.budiReceipt(C.parseReceipt(raw, 2027), 1.99);
+  // full price printed, subsidy taken off below
+  let r = paid('PRIMAX 95\n25.126 L @ RM3.37\nTOTAL RM 84.67\nSUBSIDI BUDI95 34.67\nBAYARAN RM 50.00');
+  assert.equal(r.total, 50); assert.equal(r.price, 1.99); near(r.litres, 25.126, 0.001); assert.equal(r.fromFull, true);
+  // only the full figures are printed
+  r = paid('RON95\n30.00 L @ 3.37\nTOTAL 101.10');
+  assert.equal(r.total, 59.7); near(r.litres, 30); assert.equal(r.fromFull, true);
+  // full price per litre but the total is already what was paid: keep the printed litres
+  r = paid('RON95\n25.126 L @ 3.37\nTOTAL 50.00');
+  assert.equal(r.total, 50); near(r.litres, 25.126, 0.001); assert.equal(r.fromFull, false);
+  // already at the BUDI95 price
+  r = paid('RON95 BUDI95\n25.126 L @ 1.99\nTOTAL 50.00');
+  assert.equal(r.total, 50); near(r.litres, 25.126, 0.001); assert.equal(r.fromFull, false);
+  // no litres on the receipt
+  r = paid('RON95\n@ 3.37\nTOTAL 101.10');
+  near(r.litres, 30); near(r.total, 59.7);
+  r = paid('RON95\nTOTAL 50.00');
+  assert.equal(r.total, 50); near(r.litres, 25.126);
+});
+
+test('BUDI95 fill-ups saved at the full price are found; mixed and normal ones are not', () => {
+  const e = (total, litres, budi = true, type = 'RON95') => ({ total, litres, budi, type });
+  const bad = e(101.1, 30);
+  assert.deepEqual(C.fullPriceBudi([bad, e(59.7, 30), e(70, 30), e(101.1, 30, false), e(120, 30, true, 'RON97')], 1.99), [bad]);
+});

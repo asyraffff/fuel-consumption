@@ -1,6 +1,6 @@
 (() => {
   // Must match <meta name="app-version"> in index.html and VERSION in sw.js (tests/version.test.js checks).
-  const APP_VERSION = 'fuellog-v19';
+  const APP_VERSION = 'fuellog-v20';
   // Right after an update, the browser can still hand out an older index.html from its cache while this file is new.
   // The page then lacks parts this code needs, so fetch the new page and reload (once).
   const reloadKey = 'fuelLogReloaded';
@@ -584,7 +584,10 @@
   };
 
   function applyParsed(r) {
-    const found = [];
+    const found = [], type = r.type || F('type').value;
+    // BUDI95: put in what you paid, not the full price printed before the subsidy
+    const budi = settings.budi.on && type === 'RON95' && (r.budi || (F('id').value ? F('budi').checked : budiLeft((r.date || F('date').value || today()).slice(0, 7)) > 0));
+    if (budi) r = FC.budiReceipt(r, budiPrice());
     if (r.total) { F('total').value = r.total.toFixed(2); found.push('total'); }
     if (r.litres) { F('litres').value = r.litres.toFixed(3); found.push('litres'); }
     if (r.price) { F('price').value = r.price.toFixed(3); found.push('price'); }
@@ -593,13 +596,15 @@
     if (t && p && !l) F('litres').value = (t / p).toFixed(3);
     if (l && p && !t) F('total').value = (l * p).toFixed(2);
     if (r.type) { F('type').value = r.type; found.push(r.type); }
-    updateBudiRow();
-    if (r.budi && !$('#budiRow').hidden && !F('budi').checked) { F('budi').checked = true; F('budi').dispatchEvent(new Event('change')); }
+    F('budi').checked = !!budi;
+    lastEdited = +F('litres').value && +F('price').value ? ['price', 'litres'] : ['price']; // the litres are what was pumped: ticking BUDI95 changes the total
+    updateBudiRow(); $$('#amtPills button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.amt === +F('total').value));
     if (!$('#budiRow').hidden && F('budi').checked) found.push('BUDI95');
     if (r.date) { F('date').value = r.date; found.push('date'); }
     moreSummary(); odoHint();
     $('#ocrStatus').textContent = found.length ? 'Found ' + found.join(', ') + '. Check them, then add the odometer.'
       : 'No amounts found. Type them in.';
+    if (r.fromFull) $('#ocrStatus').textContent += ' ' + L2(`Changed to the BUDI95 price, RM ${num(budiPrice(), 2)}/L. Untick BUDI95 if you paid the full price.`, `Ditukar kepada harga BUDI95, RM ${num(budiPrice(), 2)}/L. Nyahtanda BUDI95 jika anda bayar harga penuh.`);
     if (found.length) F('odo').focus({ preventScroll: true });
   }
 
@@ -771,12 +776,13 @@
     const pr = settings.prices;
     if (pr?.prev && daysSince(pr.date) <= 7) {
       const used = [...new Set(s.slice(-10).map(x => x.type))].filter(t => ['RON95', 'RON97', 'Diesel'].includes(t));
-      const parts = (used.length ? used : ['RON95']).map(t => {
+      const mine95 = settings.budi.on && (!used.length || used.includes('RON95')) ? [`${L2('you pay', 'anda bayar')} <b>RM ${num(budiPrice(), 2)}</b> ${L2('with BUDI95', 'dengan BUDI95')}`] : [];
+      const parts = mine95.concat((used.length ? used : ['RON95']).map(t => {
         const k = { RON95: 'ron95', RON97: 'ron97', Diesel: 'diesel' }[t], ch = pr[k] - pr.prev[k];
         const label = t === 'RON95' && settings.budi.on ? L2('RON95 without BUDI', 'RON95 tanpa BUDI') : t;
         return `${label} RM ${num(pr[k], 2)} ${Math.abs(ch) < 0.005 ? L2('(no change)', '(tiada perubahan)')
           : `<span class="${ch < 0 ? 'dn' : 'up'}">${ch < 0 ? '▼' : '▲'} ${sen(ch)} sen</span>`}`;
-      });
+      }));
       items.push(['⛽', `<b>${L2('This week at the pump', 'Harga pam minggu ini')}</b> (${shortDate(pr.date)}): ${parts.join(' · ')}`]);
     }
     // 2. RON95 vs RON97 for this car: the fuel in the tank for a stretch is the one put in at the start of it
@@ -1282,6 +1288,11 @@
         `<b>2 tangki terakhir ${-pct}% di bawah biasa</b><div class="s">Periksa tekanan tayar dahulu. Jika masih rendah, mungkin perlu servis.</div>`), acts: '' });
       else if (pct >= 10) list.push({ ic: '👍', order: 7, html: L2(`Your last 2 tanks were <b>${pct}% better</b> than usual.`, `2 tangki terakhir <b>${pct}% lebih baik</b> daripada biasa.`), acts: '' });
     }
+    // BUDI95 fill-ups that were scanned at the full price before the subsidy
+    const full = FC.fullPriceBudi(entries, budiPrice()).filter(x => !(settings.fullOk || []).includes(x.id));
+    if (settings.budi.on && full.length) list.push({ ic: '🧾', order: 2, html: L2(`<b>${full.length} BUDI95 fill-up${full.length === 1 ? '' : 's'} saved at the full price</b><div class="s">Change to RM ${num(budiPrice(), 2)}/L? Your litres stay the same.</div>`,
+      `<b>${full.length} isian BUDI95 disimpan pada harga penuh</b><div class="s">Tukar kepada RM ${num(budiPrice(), 2)}/L? Jumlah liter kekal.</div>`),
+      acts: '<button class="later" data-full="keep">' + L2('Keep', 'Kekalkan') + '</button><button data-full="fix">' + L2('Change', 'Tukar') + '</button>' });
     // a backup that's due
     const total = entries.length + costs.length, lb = settings.lastBackup, snooze = settings.backupSnooze;
     if (total >= 5 && (!lb || daysSince(lb) >= 30) && !(snooze && snooze > today()))
@@ -1297,6 +1308,14 @@
     const b = e.target.closest('button'); if (!b) return;
     if ('more' in b.dataset) { showAll = !showAll; renderHome(); }
     if (b.dataset.set) openSettings(b.dataset.set);
+    if (b.dataset.full) {
+      const list = FC.fullPriceBudi(entries, budiPrice()).filter(x => !(settings.fullOk || []).includes(x.id));
+      if (b.dataset.full === 'keep') { settings.fullOk = [...(settings.fullOk || []), ...list.map(x => x.id)].slice(-200); saveSettings(); renderHome(); return; }
+      const was = list.map(x => [x, x.price, x.total]);
+      list.forEach(x => { x.price = budiPrice(); x.total = Math.round(x.litres * x.price * 100) / 100; });
+      save(KEY, entries); renderHome();
+      toast(L2('Changed to the BUDI95 price', 'Ditukar kepada harga BUDI95'), 'Undo', () => { was.forEach(([x, p, t]) => { x.price = p; x.total = t; }); save(KEY, entries); refreshView(); });
+    }
     if (b.dataset.yir === 'see') openYir(yirSeason());
     if (b.dataset.yir === 'hide') { settings.yirSeen = [...(settings.yirSeen || []), yirKey()].slice(-20); saveSettings(); renderHome(); }
     if (b.dataset.nudge === 'fill') { veh().nudged = sorted().at(-1)?.id; saveSettings(); renderHome(); }
@@ -1503,7 +1522,7 @@
     $('#sum-vehicle').textContent = v.name + ' · ' + (+v.tank ? L2(`${v.tank} L tank`, `tangki ${v.tank} L`) : L2('tank size not set', 'saiz tangki belum ditetapkan'));
     $('#sum-reminders').textContent = rs.length ? `${T(rs[0].r.name)} ${T(rs[0].st.text)}` : L2('None yet', 'Belum ada');
     $('#sum-budi').textContent = settings.budi.on ? L2(`${num(+settings.budi.quota, 0)} L a month at RM ${num(budiPrice(), 2)}`, `${num(+settings.budi.quota, 0)} L sebulan pada RM ${num(budiPrice(), 2)}`) : L2('Off', 'Tidak digunakan');
-    $('#sum-prices').textContent = `RON95 RM ${num(pr?.ron95 ?? +settings.budi.market, 2)}` + (pr?.ron97 ? ` · RON97 RM ${num(pr.ron97, 2)}` : '');
+    $('#sum-prices').textContent = (settings.budi.on ? `BUDI95 RM ${num(budiPrice(), 2)} · ` : '') + `RON95 RM ${num(pr?.ron95 ?? +settings.budi.market, 2)}` + (pr?.ron97 ? ` · RON97 RM ${num(pr.ron97, 2)}` : '');
     const th = settings.theme || 'auto';
     $('#sum-display').textContent = [th === 'light' ? L2('Day', 'Siang') : th === 'dark' ? L2('Night', 'Malam') : 'Auto', LANG === 'ms' ? 'Bahasa Melayu' : 'English', settings.unit === 'l100' ? 'L/100 km' : 'km/L'].join(' · ');
     $('#sum-data').textContent = settings.lastBackup ? L2(`Backed up ${daysAgo(settings.lastBackup)}`, `Disandarkan ${T(daysAgo(settings.lastBackup))}`) : L2('Not backed up yet', 'Belum disandarkan');

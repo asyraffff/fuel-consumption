@@ -110,6 +110,10 @@
       if (rms.length) out.total = Math.max(...rms);
     }
 
+    // what the receipt literally says, for budiReceipt below
+    if (out.litres) out.printedLitres = out.litres;
+    out.amounts = (text.match(/\d+\.\d{2}(?!\d)/g) || []).map(Number);
+
     // sanity: price must be plausible
     if (out.price && (out.price < 0.5 || out.price > 10)) delete out.price;
     if (out.total && out.litres && !out.price) { const p = out.total / out.litres; if (p > 0.5 && p < 10) out.price = p; }
@@ -125,6 +129,21 @@
       out.date = `${d[0]}-${String(d[1]).padStart(2, '0')}-${String(d[2]).padStart(2, '0')}`;
     return out;
   }
+
+  /* Receipts usually print the full pump price and take the subsidy off afterwards. For a BUDI95 fill-up, turn what was
+     read into what was actually paid: the litres pumped at the BUDI95 price. `fromFull` says the figures were changed. */
+  function budiReceipt(r, budiPrice) {
+    const near = (a, b) => Math.abs(a - b) <= 0.06, atBudi = r.price && Math.abs(r.price - budiPrice) < 0.006;
+    let l = r.printedLitres;
+    if (!l && r.total && r.price && !atBudi) l = r.total / r.price;
+    if (!l) return r.total ? { ...r, price: budiPrice, litres: r.total / budiPrice, fromFull: false } : { ...r, price: budiPrice, fromFull: false };
+    const paid = (r.amounts || []).find(a => near(a, l * budiPrice)); // the receipt often shows this figure too
+    if (atBudi && r.total && !paid) return { ...r, fromFull: false }; // litres misread: total and price already agree
+    const total = paid ?? Math.round(l * budiPrice * 100) / 100;
+    return { ...r, litres: l, price: budiPrice, total, fromFull: !!r.total && !near(r.total, total) };
+  }
+  // BUDI95 fill-ups saved at the full pump price. Well above the BUDI95 price only, so one that went partly over quota isn't flagged.
+  const fullPriceBudi = (entries, budiPrice) => entries.filter(x => x.budi === true && x.type === 'RON95' && x.litres > 0 && x.total / x.litres > budiPrice * 1.4);
 
   /* ---------- CSV ---------- */
   // Text cells are quoted, and a leading = + - @ gets a ' so Excel/Sheets show it as text instead of running it as a formula.
@@ -253,7 +272,7 @@
   }
 
   return {
-    tankResult, isMilestone, usualAmounts,
+    tankResult, isMilestone, usualAmounts, budiReceipt, fullPriceBudi,
     computeLegs, avgOf, paceOf, isBudiEntry, budiUsedIn, remDue, parseReceipt, csvText,
     FUELS, okId, okDate, okNum, okStr, cleanEntry, cleanCost, cleanRem, cleanVehicle, okPhoto,
     distKm, roadKm, ROAD_FACTOR, RESERVE_KM, tripCost, yearSummary, yearsWithData,

@@ -12,7 +12,7 @@ No sign-up, no server, no ads. Everything stays on your phone.
 
 **Logging a fill-up**
 - **Start with what you paid.** Tap one of your usual amounts (RM 30, RM 50…) or type it, enter the odometer, set the gauge, save. It all fits on one screen.
-- 📷 **Scan the receipt.** Reads the total (RM), litres, price per litre, fuel type and date. You check the values before saving.
+- 📷 **Scan the receipt.** Reads the total (RM), litres, price per litre, fuel type and date. You check the values before saving. For BUDI95, the full price printed on the receipt is changed to what you actually paid.
 - Fill in any two of *total / litres / RM per litre* and the third is worked out. **RM per litre is filled in for you**: the BUDI95 price while you have quota, otherwise the last price you paid for that fuel, so usually typing the total is enough.
 - **Fuel type** is a row of buttons (RON95 · RON97 · RON100 · Diesel · Other), and your **recent stations** are one tap away.
 - **Odometer** with a "+420 km since your last fill-up" hint and a warning for likely typos.
