@@ -4,8 +4,10 @@
 //
 // Writes icons/icon.svg (rounded corners, used inside the app and as the browser tab icon) and icons/icon-full.svg
 // (square, drawn smaller so phones can crop it to any shape). The PNGs in icons/ are exports of these two:
-//   icon.svg       -> icon-192.png, icon-512.png
-//   icon-full.svg  -> icon-maskable-512.png, apple-touch-icon.png (180 px)
+//   icon.svg       -> icon-192-v2.png, icon-512-v2.png
+//   icon-full.svg  -> icon-maskable-512-v2.png, apple-touch-icon-v2.png (180 px)
+// If the logo changes again, give the PNGs a new number (-v3) here, in index.html, manifest.webmanifest, sw.js and js/app.js:
+// phones with the app installed only fetch a new icon when its file name changes.
 import { writeFileSync } from 'node:fs';
 
 const YELLOW = '#ffc629', PETROL = '#0b2e38', RED = '#ff6b57', WHITE = '#ffffff';

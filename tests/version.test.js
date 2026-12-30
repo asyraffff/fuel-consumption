@@ -20,3 +20,9 @@ test('every file the app needs offline is in the service worker cache list', () 
   const scripts = [...read('index.html').matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]);
   for (const f of [...scripts, 'css/app.css', 'stations.json']) assert.ok(shell.includes(`'./${f}'`), `${f} missing from SHELL in sw.js`);
 });
+
+test('every icon the page, manifest and app use exists', () => {
+  const used = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/app.js'].flatMap(f => [...read(f).matchAll(/icons\/[\w.-]+/g)].map(m => m[0]));
+  assert.ok(used.length > 8);
+  for (const f of new Set(used)) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f + ' is missing');
+});

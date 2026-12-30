@@ -1,6 +1,6 @@
 // Fuel Log service worker: makes the app open offline and keeps the receipt reader cached.
-const VERSION = 'fuellog-v21';
-const SHELL = ['./', './index.html', './css/app.css', './js/theme.js', './js/core.js', './js/i18n.js', './js/app.js', './stations.json', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+const VERSION = 'fuellog-v22';
+const SHELL = ['./', './index.html', './css/app.css', './js/theme.js', './js/core.js', './js/i18n.js', './js/app.js', './stations.json', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192-v2.png', './icons/icon-512-v2.png'];
 const CDN = ['cdn.jsdelivr.net', 'unpkg.com', 'tessdata.projectnaptha.com'];
 
 self.addEventListener('install', e => {

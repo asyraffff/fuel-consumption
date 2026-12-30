@@ -1,6 +1,6 @@
 (() => {
   // Must match <meta name="app-version"> in index.html and VERSION in sw.js (tests/version.test.js checks).
-  const APP_VERSION = 'fuellog-v21';
+  const APP_VERSION = 'fuellog-v22';
   // Right after an update, the browser can still hand out an older index.html from its cache while this file is new.
   // The page then lacks parts this code needs, so fetch the new page and reload (once).
   const reloadKey = 'fuelLogReloaded';
@@ -1021,7 +1021,7 @@
     download(file.name, file); return 'downloaded';
   }
   async function drawLogo(g, x, y, size) {
-    try { const i = new Image(); i.src = 'icons/icon-512.png'; await i.decode(); g.drawImage(i, x, y, size, size); } catch {} // the picture is fine without it
+    try { const i = new Image(); i.src = 'icons/icon-512-v2.png'; await i.decode(); g.drawImage(i, x, y, size, size); } catch {} // the picture is fine without it
   }
   function reportData() {
     const p = settings.period, s = sorted(), ps = s.filter(x => inPeriod(x.date, p)), pc = myCosts().filter(c => inPeriod(c.date, p));
