@@ -25,6 +25,12 @@ test('text with numbers uses the patterns', () => {
   assert.equal(trMS('12 fill-ups'), '12 isian');
 });
 
+test('budget line on Home', () => {
+  assert.equal(trMS('RM 11 over budget'), 'RM 11 melebihi bajet');
+  assert.equal(trMS('RM 69 left'), 'Baki RM 69');
+  assert.equal(trMS('On pace for RM 240'), 'Dijangka RM 240 bulan ini');
+});
+
 test('icon in front of a known phrase', () => {
   assert.equal(trMS('🔧 Service'), '🔧 ' + trMS('Service'));
 });

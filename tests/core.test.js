@@ -236,3 +236,24 @@ test('year in review', () => {
   assert.deepEqual(C.yearsWithData(s), [2026, 2025]);
   assert.equal(C.yearSummary({ s, L, year: 2024 }), null);
 });
+
+test('how a tank did: percent against the others, and records', () => {
+  const L = [['a', 10], ['b', 12], ['c', 11], ['d', 14]].map(([id, k]) => ({ id, kmpl: k, km: k * 30, litres: 30 }));
+  const best = C.tankResult(L, 'd');
+  near(best.avg, 11); assert.equal(best.pct, 27); assert.equal(best.best, true);
+  assert.equal(C.tankResult(L, 'a').best, false);
+  assert.ok(C.tankResult(L, 'a').pct < 0);
+  assert.equal(C.tankResult(L.slice(0, 2), 'b').best, false); // too few to call it a record
+  assert.equal(C.tankResult(L.slice(0, 1), 'a').pct, null);
+  assert.equal(C.tankResult(L, 'nope'), null);
+});
+
+test('milestones', () => {
+  assert.deepEqual([1, 10, 25, 49, 50, 75, 100, 150].filter(C.isMilestone), [10, 25, 50, 100, 150]);
+});
+
+test('usual amounts: your round figures first, then common ones', () => {
+  assert.deepEqual(C.usualAmounts([]), [30, 50, 80, 100]);
+  const s = [60, 60, 60, 20, 20, 63.68].map(total => ({ total }));
+  assert.deepEqual(C.usualAmounts(s), [20, 30, 50, 60]);
+});

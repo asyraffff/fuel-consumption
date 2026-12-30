@@ -11,30 +11,32 @@ No sign-up, no server, no ads. Everything stays on your phone.
 ## Features
 
 **Logging a fill-up**
+- **Start with what you paid.** Tap one of your usual amounts (RM 30, RM 50…) or type it, enter the odometer, set the gauge, save. It all fits on one screen.
 - 📷 **Scan the receipt.** Reads the total (RM), litres, price per litre, fuel type and date. You check the values before saving.
 - Fill in any two of *total / litres / RM per litre* and the third is worked out. **RM per litre is filled in for you**: the BUDI95 price while you have quota, otherwise the last price you paid for that fuel, so usually typing the total is enough.
 - **Fuel type** is a row of buttons (RON95 · RON97 · RON100 · Diesel · Other), and your **recent stations** are one tap away.
 - **Odometer** with a "+420 km since your last fill-up" hint and a warning for likely typos.
-- **Fuel gauge before and after.** The picker shows the same marks as your dashboard's fuel gauge (8 steps from 0 to 1 by default; set the number of steps per vehicle in Settings). Tap the mark the needle points to.
+- **Fuel gauge before and after.** The picker shows the same marks as your dashboard's fuel gauge (8 steps from 0 to 1 by default; set the number of steps per vehicle in Settings). Tap, or slide, to where the needle points.
 - **BUDI95 toggle** for RON95: fills in the subsidised price (RM 1.99/L) and shows how much of your monthly quota is left. Untick it when you're over the quota and it switches to the unsubsidised price.
-- **Range on dashboard (optional)**: the km figure beside your car's fuel gauge, before and after the fill.
+- **Range on dashboard (optional)**: the km figure beside your car's fuel gauge, before and after the fill. It's under **Details** until you've used it once.
 - **Petrol station search**: type e.g. *shell bangsar* to search all ~3,900 stations in Malaysia, or tap **📍 Near me** for the 5 nearest. If you've allowed location before, the station you're standing at (within 300 m) is filled in when you open the form. Searching and distances are worked out on the phone; your location is never sent anywhere. You can still type anything.
-- Date, fuel type, station and "I missed logging the previous fill-up" are folded under **More**. The last fuel type and station are remembered.
-- After saving you get one line on how that tank did, e.g. *"14.0 km/L, 19% better than your average."*
+- Date, fuel type, station and "I missed logging the previous fill-up" are folded under **Details**. The last fuel type and station are remembered.
+- After saving, the needle climbs to its new level and you see how that tank did against your usual. A record tank (once you have 3 others) or a round number of fill-ups gets confetti.
 
 **Home**
-- **Reminders** at the top, one at a time: if it's been much longer than usual since your last fill-up (or the estimate says your tank should be empty), it asks whether you forgot to log one; and once you have 5+ fill-ups it reminds you to back up every 30 days.
-- **Spent this month** with an optional **monthly budget** bar. The bar turns orange when you're on pace to go over and red once you have.
-- **Average consumption** (km/L or L/100 km).
-- **BUDI95 quota bar**: litres used out of your monthly quota (shared across all your vehicles) and roughly how much the subsidy saved you.
-- **Dashboard-style fuel gauge** with an estimate of **km left** and **when your next fill-up is due**. A warning appears under 60 km. Tap **Update** to enter the range (and odometer) your dashboard shows right now, and the estimate follows your car.
-- **Insights** (only when there's something to say): this week's pump price change for the fuels you use; a warning when your last 2 tanks are 15%+ worse than usual (check tyre pressure, or a service may be due); and, once you've tried both, how RON97 compares with RON95 in your car in km/L and RM per km.
-- **Coming up**: service reminders that are due within 1,000 km or 30 days, with a **Done** button. The card only appears when something is due.
-- An overview for *Month / 3 months / Year / All*: fuel spent, litres, fuel cost per km, best and worst km/L, and, once you log car costs, **car costs** and **all-in cost per km**.
-- **Share report**: turns the period you picked into an image (fuel, each type of car cost, distance, consumption, cost per km, BUDI95 saved, a per-month chart) to send on WhatsApp or keep.
-- One chart with tabs: **Spending** per month, **Price per litre** trend, **km/L** per fill-up.
+- **A big fuel gauge** with the same marks as your dashboard, an estimate of **km left** and **when your next fill-up is due**. It turns red under 60 km. Tap it to enter the range (and odometer) your dashboard shows right now, and the estimate follows your car.
+- **One thing that needs you at a time**, the most urgent first; tap **more** for the rest. It can be a fill-up you may have forgotten to log, a service reminder due within 1,000 km or 30 days, your last 2 tanks being 15%+ worse than usual, or a backup (every 30 days once you have 5+ records).
+- **Spent this month**, with an optional **monthly budget** bar: orange when you're on pace to go over, red once you have.
+- **Your average consumption** (km/L or L/100 km) and your last tank.
+- **BUDI95 quota** left this month, shared across all your vehicles.
 
-**Trip cost** (🧭 on Home)
+**Stats**
+- *Month / 3 months / Year / All*: fuel spent, best and worst km/L, fuel cost per km, and, once you log car costs, **car costs** and **all-in cost per km**.
+- One chart with tabs: **Spending** per month, **Price per litre** trend, **km/L** per fill-up.
+- This week's pump price change for the fuels you use and, once you've tried both, how RON97 compares with RON95 in your car.
+- **Share report**: turns the period you picked into an image (fuel, each type of car cost, distance, consumption, cost per km, BUDI95 saved, a per-month chart) to send on WhatsApp or keep.
+
+**Trip cost** (on Home)
 - Pick where you're going from and to (any town or area in Malaysia, or **📍 Where I am**), or just type the distance.
 - See what the drive costs with **your car's own km/L** and this week's pump price. For RON95 with BUDI95, the litres your remaining quota covers are counted at RM 1.99.
 - Tick **Return trip** for pergi balik, and set **People sharing** to split the cost.
@@ -43,7 +45,7 @@ No sign-up, no server, no ads. Everything stays on your phone.
 
 **Year in review**
 - A picture of your year to share on WhatsApp: total spent on fuel, fill-ups, distance, consumption and your best tank, favourite station, BUDI95 saved, car costs, the range of prices you paid, a month-by-month chart, and how it compares with last year.
-- Appears on Home in December and January (hide it with ×), and any time from **Settings → Data → Year in review**, for any year you've logged.
+- Appears on Home in December and January (you can hide it), and any time from **Stats → Year in review**, for any year you've logged.
 
 **Car costs and service reminders**
 - Log **service, tyres, repair, insurance, road tax, toll, parking, TNG reloads** and other costs from **+ Car cost** on Home or the **Car costs** tab in History.
@@ -53,11 +55,12 @@ No sign-up, no server, no ads. Everything stays on your phone.
 **History**
 - Two tabs: **Fuel** and **Car costs**.
 - Grouped by month with monthly totals.
+- Each tank is marked ▲ or ▼ when it was 5% or more better or worse than your average.
 - Tap a fill-up to edit it, swipe left to delete (with Undo), and tap 🧾 to see the receipt photo.
 
 **Other**
 - **Multiple vehicles** (car, motorbike…), each with its own tank size, budget and history. Switch from the top bar.
-- **Day / night mode**: follows your phone, or set it yourself with the 🌙/☀️ button. Night mode is modelled on a car's instrument cluster at night.
+- **Day / night mode**: follows your phone, or set it yourself under **Settings → Display and language**.
 - **Works offline** and installs to your home screen like a normal app.
 - Export a **backup (JSON, includes car costs)** or **CSV** (fill-ups, plus a second file for car costs), and import a backup on another phone. On a phone, Back up opens the share sheet so you can save it straight to Google Drive, Files or WhatsApp.
 - **Home-screen shortcuts** (Android): long-press the app icon for **Isi minyak** or **Update range**.
@@ -81,7 +84,7 @@ The **range and next fill-up** estimates use, in order of preference: the range 
 
 **Touch 'n Go.** Log TNG reloads as a car cost if that's easier than logging each toll and parking.
 
-**Bahasa Melayu.** Switch the language under **Settings → Display → Language**. Phones set to Malay open in Bahasa Melayu.
+**Bahasa Melayu.** Switch the language under **Settings → Display and language**. Phones set to Malay open in Bahasa Melayu.
 
 ## Install on your phone
 
@@ -94,7 +97,7 @@ The **range and next fill-up** estimates use, in order of preference: the range 
 
 - Fill-ups and settings are saved in your browser's storage on **this device only**. Receipt photos are kept in the browser's IndexedDB.
 - Nothing is uploaded anywhere. Receipt scanning runs on the phone using [Tesseract.js](https://github.com/naptha/tesseract.js). Your location (only if you use **Near me** or allow it) stays on the phone too.
-- The app asks the browser to keep its data permanently. **Settings → Data** shows whether it agreed; installed apps usually get it.
+- The app asks the browser to keep its data permanently. **Settings → Data and backup** shows whether it agreed; installed apps usually get it.
 - Clearing your browser data or uninstalling the app still deletes your log, so use **Settings → Export backup** now and then. Tick **Include receipt photos in backups** to bring the photos along (the file gets bigger).
 - **Importing a backup is safe even if someone else made the file:** only the fields the app knows are kept, numbers must be numbers, and only real photos are accepted. The page also has a security policy that only lets scripts load from the app itself and the receipt reader's CDN, and the receipt reader is checked against a known fingerprint before it runs. CSV exports put a `'` in front of text starting with `=`, `+`, `-` or `@`, so Excel and Sheets don't treat it as a formula.
 - The petrol station list is from [OpenStreetMap](https://www.openstreetmap.org/copyright) © OpenStreetMap contributors, available under the ODbL.

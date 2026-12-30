@@ -235,7 +235,25 @@
   // years that have fill-ups, newest first
   const yearsWithData = s => [...new Set(s.map(x => +x.date.slice(0, 4)))].sort((a, b) => b - a);
 
+  // How a tank did against your others: average, % difference (positive is better), and whether it's a record.
+  // A record needs at least 3 earlier tanks, so the first few don't all count as "best".
+  function tankResult(L, id) {
+    const leg = L.find(x => x.id === id); if (!leg) return null;
+    const others = L.filter(x => x.id !== id), avg = avgOf(others) || null;
+    return { kmpl: leg.kmpl, km: leg.km, avg, pct: avg ? Math.round((leg.kmpl / avg - 1) * 100) : null,
+      best: others.length >= 3 && leg.kmpl > Math.max(...others.map(x => x.kmpl)) };
+  }
+  const isMilestone = n => n === 10 || n === 25 || (n >= 50 && n % 50 === 0);
+  // The round amounts (multiples of RM5) you pay most, topped up with common ones. Smallest first.
+  function usualAmounts(s, max = 4) {
+    const by = {};
+    s.slice(-30).forEach(x => { if (x.total > 0 && Math.abs(x.total / 5 - Math.round(x.total / 5)) < 0.011) { const v = Math.round(x.total / 5) * 5; by[v] = (by[v] || 0) + 1; } });
+    const own = Object.keys(by).map(Number).sort((a, b) => by[b] - by[a] || a - b);
+    return [...new Set([...own, 50, 30, 100, 80])].slice(0, max).sort((a, b) => a - b);
+  }
+
   return {
+    tankResult, isMilestone, usualAmounts,
     computeLegs, avgOf, paceOf, isBudiEntry, budiUsedIn, remDue, parseReceipt, csvText,
     FUELS, okId, okDate, okNum, okStr, cleanEntry, cleanCost, cleanRem, cleanVehicle, okPhoto,
     distKm, roadKm, ROAD_FACTOR, RESERVE_KM, tripCost, yearSummary, yearsWithData,

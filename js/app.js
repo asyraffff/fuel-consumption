@@ -1,6 +1,6 @@
 (() => {
   // Must match <meta name="app-version"> in index.html and VERSION in sw.js (tests/version.test.js checks).
-  const APP_VERSION = 'fuellog-v18';
+  const APP_VERSION = 'fuellog-v19';
   // Right after an update, the browser can still hand out an older index.html from its cache while this file is new.
   // The page then lacks parts this code needs, so fetch the new page and reload (once).
   const reloadKey = 'fuelLogReloaded';
@@ -159,13 +159,13 @@
   function go(v, push = true) {
     if (v === view && push) return;
     view = v;
-    ['home', 'history', 'add', 'settings'].forEach(n => $('#view-' + n).hidden = n !== v);
+    ['home', 'stats', 'history', 'add', 'settings'].forEach(n => $('#view-' + n).hidden = n !== v);
     $$('.bottom .nav').forEach(b => b.dataset.go === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    document.body.classList.toggle('sub', v === 'add' || v === 'settings');
-    const sub = v === 'add' || v === 'settings';
-    $('#backBtn').hidden = !sub; $('#gearBtn').hidden = sub; $('#themeBtn').hidden = sub;
+    const sub = v === 'add'; document.body.classList.toggle('sub', sub); $('#backBtn').hidden = !sub;
+    if (v !== 'home') $('#savedNote').hidden = true;
     renderTitle();
     if (v === 'home') renderHome();
+    if (v === 'stats') renderStats();
     if (v === 'history') renderHistory();
     if (v === 'settings') renderSettings();
     if (push) history.pushState({ v, d: ++depth }, '');
@@ -174,13 +174,12 @@
   function renderTitle() {
     const multi = settings.vehicles.length > 1;
     $('#topTitle').innerHTML = view === 'add' ? ($('#f-id').value ? 'Edit fill-up' : 'Isi minyak' + (multi ? ` <small class="sub">· ${esc(veh().name)}</small>` : ''))
-      : view === 'settings' ? 'Settings'
-      : multi ? `<button class="vehbtn" id="vehBtn" aria-haspopup="dialog"><img src="icons/icon-192.png" alt="">${esc(veh().name)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>`
-      : '<img src="icons/icon-192.png" alt="">Fuel Log';
+            : multi ? `<button class="vehbtn" id="vehBtn" aria-haspopup="dialog"><img src="icons/icon-192.png" alt="">${esc(veh().name)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>`
+      : { stats: 'Stats', history: 'History', settings: 'Settings' }[view] || '<img src="icons/icon-192.png" alt="">Fuel Log';
   }
   function switchVehicle(id) {
     settings.current = id; saveSettings(); resetForm(); $('#savedNote').hidden = true;
-    renderTitle(); if (view === 'home') renderHome(); if (view === 'history') renderHistory(); if (view === 'settings') renderSettings();
+    renderTitle(); refreshView();
   }
   const vehDlg = $('#vehDlg');
   document.addEventListener('click', e => {
@@ -195,7 +194,8 @@
     if (vb) { vehDlg.close(); switchVehicle(vb.dataset.veh); }
   });
   vehDlg.onclick = e => { if (e.target === vehDlg) vehDlg.close(); };
-  $('#vehManage').onclick = () => { vehDlg.close(); go('settings'); };
+  $('#vehManage').onclick = () => { vehDlg.close(); openSettings('vehicle'); };
+  function openSettings(id) { go('settings'); const d = $('#set-' + id); d.open = true; d.scrollIntoView({ block: 'nearest' }); }
   // depth = how many screens this page has pushed, so Back never jumps to a stale entry from before a reload
   let depth = 0;
   const back = () => depth > 0 ? history.back() : go('home');
@@ -205,8 +205,8 @@
     const b = e.target.closest('[data-go]'); if (!b) return;
     if (b.dataset.go === 'add') { resetForm(); $('#savedNote').hidden = true; autoStation(); }
     go(b.dataset.go);
+    if (b.dataset.go === 'add') F('total').focus({ preventScroll: true }); // straight to typing the amount
   });
-  $('#gearBtn').onclick = () => go('settings');
   $('#backBtn').onclick = () => back();
 
   /* ---------- fill-up form ---------- */
@@ -238,11 +238,34 @@
     h.textContent = v == null ? 'Not recorded' : idx === n ? 'Full' : idx === 0 ? 'Empty' : `${idx} of ${n} marks`;
     if (k === 'before') $('#meterHint').hidden = v != null;
   }
-  $$('.meter').forEach(m => m.onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    const k = m.dataset.g, i = +b.dataset.i;
-    setGauge(k, gauge[k] != null && toIdx(gauge[k]) === i ? null : Math.round(i / steps() * 1000) / 10); // tap again to clear
+  const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+  $$('.meter').forEach(m => {
+    const k = m.dataset.g; let from = null, slid = false;
+    m.onpointerdown = e => { from = e.clientX; slid = false; };
+    m.onpointermove = e => {
+      if (from == null || !(e.buttons & 1) || (!slid && Math.abs(e.clientX - from) < 8)) return;
+      slid = true; m.setPointerCapture(e.pointerId);
+      const r = m.getBoundingClientRect(), n = steps(), i = Math.max(0, Math.min(n, Math.floor((e.clientX - r.left) / r.width * (n + 1))));
+      if (gauge[k] == null || toIdx(gauge[k]) !== i) { setGauge(k, Math.round(i / n * 1000) / 10); buzz(5); }
+    };
+    m.onpointerup = m.onpointercancel = () => { from = null; };
+    m.onclick = e => {
+      const b = e.target.closest('button'); if (slid) { slid = false; return; } if (!b) return;
+      const i = +b.dataset.i;
+      setGauge(k, gauge[k] != null && toIdx(gauge[k]) === i ? null : Math.round(i / steps() * 1000) / 10); buzz(5); // tap again to clear
+    };
   });
+  // One-tap amounts: the round figures you usually pay
+  function renderAmounts() {
+    $('#amtPills').innerHTML = FC.usualAmounts(sorted()).map(v => `<button type="button" data-amt="${v}" aria-pressed="${+F('total').value === v}">RM ${v}</button>`).join('');
+  }
+  $('#amtPills').onclick = e => {
+    const b = e.target.closest('[data-amt]'); if (!b) return;
+    F('total').value = (+b.dataset.amt).toFixed(2); F('total').dispatchEvent(new Event('input', { bubbles: true })); buzz(8);
+    if (!F('odo').value) F('odo').focus({ preventScroll: true });
+  };
+  F('total').addEventListener('input', () => $$('#amtPills button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.amt === +F('total').value)));
+  F('total').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); F('odo').focus(); } });
 
   // fill any two of total / litres / price
   let lastEdited = [];
@@ -441,8 +464,12 @@
     updateBudiRow(); renderStations(); showSug(''); sugMode = null; $('#stationHint').hidden = true;
     $('#scanRes').hidden = true; $('#ocrRawWrap').hidden = true; $('#ocrStatus').textContent = ''; $('#scanLabel').textContent = 'Scan receipt';
     $('#delBtn').hidden = true; $('#saveBtn').textContent = 'Save'; $('#more').open = false;
-    odoHint(); moreSummary();
+    const est = odoNow(); F('odo').placeholder = est ? '≈ ' + Math.round(est) : L2('e.g. 45210', 'cth. 45210');
+    placeRange(!!sorted().at(-1)?.rangeAfter || !!sorted().at(-1)?.rangeBefore);
+    renderAmounts(); odoHint(); moreSummary();
   }
+  // The dashboard range only takes up space for people who use it; otherwise it waits under Details.
+  function placeRange(used) { const f = $('#rangeField'); if (used) $('#more').before(f); else $('#more .body').append(f); }
 
   function editEntry(id) {
     const x = entries.find(e => e.id === id); if (!x) return;
@@ -451,14 +478,16 @@
     F('litres').value = x.litres; F('price').value = x.price; F('type').value = x.type;
     F('station').value = x.station || ''; F('missed').checked = !!x.missed;
     F('rangeBefore').value = x.rangeBefore ?? ''; F('rangeAfter').value = x.rangeAfter ?? '';
-    F('budi').checked = isBudi(x); lastEdited = []; updateBudiRow(); renderStations();
+    F('budi').checked = isBudi(x); updateBudiRow();
+    lastEdited = x.price ? ['price'] : []; // the pump price stays, so correcting the total or litres updates the other
+    renderStations();
     setGauge('before', x.before ?? null); setGauge('after', x.after ?? (x.full ? 100 : null));
     $('#more').open = !!x.missed;
     $('#delBtn').hidden = false; $('#saveBtn').textContent = 'Save changes';
     if (x.hasReceipt) idb.get(x.id).then(src => {
       if (src && F('id').value === x.id) { $('#receiptThumb').src = src; $('#scanRes').hidden = false; $('#ocrStatus').textContent = 'Receipt saved. Scan again to replace it.'; }
     }).catch(() => {});
-    odoHint(); moreSummary();
+    placeRange(!!x.rangeBefore || !!x.rangeAfter); renderAmounts(); odoHint(); moreSummary();
     go('add');
   }
   $('#delBtn').onclick = () => { const id = F('id').value; back(); setTimeout(() => deleteEntry(id), 50); };
@@ -493,26 +522,41 @@
     const v = settings.vehicles.find(v => v.id === entry.vehicleId);
     if (v) { v.lastType = entry.type; v.lastStation = entry.station; saveSettings(); }
     if (old) { back(); toast('Fill-up updated'); return; }
-    showSavedNote(entry);
+    if (entry.before != null) shownLevel = entry.before / 100; // the needle climbs from where it was to where it is now
     history.replaceState({ v: 'home', d: depth }, ''); view = 'add'; go('home', false);
+    showSavedNote(entry); buzz([12, 60, 20]);
   };
 
+  // After saving: how that tank did, and a small celebration when it's a record or a round number of fill-ups
   function showSavedNote(entry) {
-    const L = legs(), leg = L.find(x => x.id === entry.id), others = L.filter(x => x.id !== entry.id);
+    const r = FC.tankResult(legs(), entry.id), n = mine().length, round = FC.isMilestone(n), el = $('#savedNote');
     let html;
-    if (leg) {
-      const avg = others.length ? others.reduce((a, x) => a + x.km, 0) / others.reduce((a, x) => a + x.litres, 0) : null;
-      let cmp = '';
-      if (avg) {
-        const pct = Math.round((leg.kmpl / avg - 1) * 100);
-        cmp = pct === 0 ? ', same as your average' : `, <b>${Math.abs(pct)}% ${pct > 0 ? 'better' : 'worse'}</b> than your average`;
-      }
-      html = `Saved. This tank: <b>${effText(leg.kmpl)}</b> over ${num(leg.km, 0)} km${cmp}.`;
-    } else if (entry.missed) html = 'Saved. Consumption restarts from this fill-up.';
-    else if (!mine().some(x => x.id !== entry.id)) html = 'Saved your first fill-up. Consumption shows after the next one.';
-    else html = entry.full || veh().tank ? 'Saved. Not enough readings for a consumption figure this time.'
-      : 'Saved. Consumption shows after your next full-tank fill-up.';
-    $('#savedText').innerHTML = html; $('#savedNote').hidden = false;
+    if (r) {
+      const usual = r.avg ? effText(r.avg) : '';
+      const line = r.best ? L2('Your best tank yet!', 'Tangki terbaik anda setakat ini!')
+        : r.pct == null ? L2('Your first consumption figure.', 'Angka penggunaan pertama anda.')
+        : r.pct >= 3 ? L2(`${r.pct}% better than your usual ${usual}`, `${r.pct}% lebih baik daripada biasa (${usual})`)
+        : r.pct <= -3 ? L2(`Below your usual ${usual}. Jams and short trips do that.`, `Di bawah biasa (${usual}). Jem dan perjalanan dekat memang begitu.`)
+        : L2(`Right at your usual ${usual}`, `Sama seperti biasa (${usual})`);
+      const [v, u] = effParts(r.kmpl);
+      html = `<div class="big">${v} <small>${u}</small></div><div><b>${line}</b><br>${L2(`${num(r.km, 0)} km on that tank`, `${num(r.km, 0)} km dengan tangki itu`)}</div>`;
+    } else html = '<div>' + (entry.missed ? 'Saved. Consumption restarts from this fill-up.'
+      : n === 1 ? 'Saved your first fill-up. Consumption shows after the next one.'
+      : entry.full || veh().tank ? 'Saved. Not enough readings for a consumption figure this time.'
+      : 'Saved. Consumption shows after your next full-tank fill-up.') + '</div>';
+    if (round) html += `<div class="mile">🎉 ${L2(`Fill-up number ${n}!`, `Isian ke-${n}!`)}</div>`;
+    $('#savedText').innerHTML = html; el.classList.toggle('best', !!r?.best); el.hidden = false;
+    if (r?.best || round) confetti();
+  }
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 44; i++) {
+      const s = document.createElement('i');
+      s.style.cssText = `left:${Math.random() * 100}%;background:${['#ffc629', '#ffffff', '#3fb8c6', '#ff6b57'][i % 4]};--x:${Math.random() * 120 - 60}px;--r:${Math.random() * 900 - 450}deg;animation-delay:${Math.random() * .35}s;animation-duration:${1.5 + Math.random()}s`;
+      box.append(s);
+    }
+    document.body.append(box); setTimeout(() => box.remove(), 3200);
   }
 
   /* ---------- receipt OCR ---------- */
@@ -586,60 +630,86 @@
   }
 
   /* ---------- home ---------- */
-  $('#periodChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.period = b.dataset.p; saveSettings(); renderHome(); };
+  let shownLevel = 0, shownKm = 0; // what the gauge last showed, so it moves from there
+  // The big dial: same marks as the vehicle's own gauge, red zone in the last step. Level is 0..1, or null when unknown.
+  function dial(level, start) {
+    const cx = 160, cy = 156, r = 128, n = steps(), red = 1 / n;
+    const pt = (f, rr) => { const t = Math.PI * (1 - f); return (cx + rr * Math.cos(t)).toFixed(1) + ' ' + (cy - rr * Math.sin(t)).toFixed(1); };
+    const arc = (f0, f1) => `M${pt(f0, r)} A${r} ${r} 0 0 1 ${pt(f1, r)}`;
+    const ticks = Array.from({ length: n + 1 }, (_, i) => {
+      const kind = tickKind(i, n), len = kind === 'l' ? 20 : kind === 'm' ? 15 : 9;
+      return `<path d="M${pt(i / n, r - 13)} L${pt(i / n, r - 13 - len)}" class="tick${kind ? ' maj' : ''}"/>`;
+    }).join('');
+    const pos = l => `--deg:${((l - .5) * 180).toFixed(1)}deg;--off:${(1 - l).toFixed(3)}`;
+    return `<svg class="dial" viewBox="0 0 320 176" role="img" aria-label="${level == null ? 'Fuel gauge' : `Estimated fuel left: about ${Math.round(level * 100)}%`}">
+      <path d="${arc(0, 1)}" class="track"/>
+      ${level == null ? '' : `<path d="${arc(0, 1)}" class="fill" pathLength="1" style="${pos(start)}"/>`}
+      <path d="${arc(0, red)}" class="red"/>${ticks}
+      <text x="58" y="172">0</text><text x="160" y="81">½</text><text x="262" y="172">1</text>
+      ${level == null ? '' : `<g class="needle" style="${pos(start)}"><path d="M156 156 L159 56 h2 L164 156z"/></g>`}
+      <circle cx="160" cy="156" r="11" class="hub"/></svg>`;
+  }
+  function sweep(box, level) { // let the browser paint the old position first, then move
+    const els = box.querySelectorAll('.needle, .fill'); if (!els.length) return;
+    box.getBoundingClientRect();
+    els.forEach(e => { e.style.setProperty('--deg', ((level - .5) * 180).toFixed(1) + 'deg'); e.style.setProperty('--off', (1 - level).toFixed(3)); });
+  }
+  function countUp(el, from, to) {
+    const t0 = performance.now(), run = t => { const p = Math.min(1, (t - t0) / 900), e = 1 - (1 - p) ** 3; el.textContent = num(from + (to - from) * e, 0); if (p < 1 && el.isConnected) requestAnimationFrame(run); };
+    if (from === to || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    requestAnimationFrame(run);
+    setTimeout(() => { el.textContent = num(to, 0); }, 1000); // always end on the right figure
+  }
+  const meterBar = (value, max, cls, label) => `<span class="bar ${cls}" role="progressbar" aria-valuenow="${Math.round(value)}" aria-valuemin="0" aria-valuemax="${max}" aria-label="${label}"><span style="width:${max ? Math.min(100, value / max * 100) : 0}%"></span></span>`;
+
   function renderHome() {
     const has = mine().length > 0;
     $('#emptyState').hidden = has; $('#homeContent').hidden = !has;
     $('#emptyTitle').textContent = settings.vehicles.length > 1 ? `No fill-ups for ${veh().name} yet` : 'No fill-ups yet';
-    if (!has) return;
-    const s = sorted(), L = legs(), now = new Date();
+    if (!has) { $('#emptyDial').innerHTML = dial(0, 0); shownLevel = shownKm = 0; return; }
+    const s = sorted(), L = legs(), now = new Date(), last = s.at(-1), nf = nextFill(s, L);
+
+    // gauge: how far you can still go
+    const g = $('#rangeUpd'), level = nf?.level ?? null;
+    g.classList.toggle('low', !!nf?.low);
+    g.innerHTML = dial(level, level == null ? 0 : shownLevel) +
+      (nf?.left != null ? `<span class="far"><b id="farKm">${num(nf.left, 0)}</b> km left</span>` : '<span class="far none">Tap to enter the km on your dashboard</span>') +
+      `<span class="next">${nf?.low ? 'Fill up soon' : nf?.when ? 'Next fill ' + nf.when : ''}</span>` +
+      `<span class="upd"><span>${nf?.checked ? `Checked dashboard ${daysAgo(nf.checked)}` : `Filled ${daysAgo(last.date)}`}</span><span class="pen">Update</span></span>`;
+    if (level != null) { sweep(g, level); shownLevel = level; }
+    if (nf?.left != null) { countUp($('#farKm'), shownKm, nf.left); shownKm = nf.left; }
+
+    // money and consumption, each with the one comparison that matters
     const mk = today().slice(0, 7), pmk = localISO(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7);
-    const monthEntries = s.filter(x => x.date.startsWith(mk));
-    const spent = monthEntries.reduce((a, x) => a + x.total, 0), lastMonth = s.filter(x => x.date.startsWith(pmk)).reduce((a, x) => a + x.total, 0);
-    const n = monthEntries.length;
-    $('#heroMonthLabel').textContent = 'Spent in ' + now.toLocaleDateString(LOC, { month: 'short' });
-    $('#heroSpent').innerHTML = '<small>RM</small> ' + num(spent, 2);
-    $('#heroSpentSub').textContent = lastMonth ? `RM ${num(lastMonth, 0)} last month` : `${n} fill-up${n === 1 ? '' : 's'}`;
+    const sumOf = k => s.filter(x => x.date.startsWith(k)).reduce((t, x) => t + x.total, 0), spent = sumOf(mk), lastMonth = sumOf(pmk);
+    const budget = +veh().budget || 0, day = now.getDate(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const pace = day >= 5 ? spent / day * dim : null, over = budget && spent > budget, warn = budget && !over && pace > budget * 1.05;
+    $('#spentTile').innerHTML = `<span class="k">${'Spent in ' + now.toLocaleDateString(LOC, { month: 'short' })}</span><span class="v"><small>RM</small> ${num(spent, spent < 1000 ? 2 : 0)}</span>` +
+      (budget ? meterBar(spent, budget, over ? 'over' : warn ? 'pace' : '', 'Monthly budget used') : '') +
+      `<span class="s">${over ? `<b class="bad">RM ${num(spent - budget, 0)} over budget</b>` : warn ? `<b class="warnt">On pace for RM ${num(pace, 0)}</b>` : budget ? `RM ${num(budget - spent, 0)} left` : lastMonth ? `RM ${num(lastMonth, 0)} last month` : ''}</span>`;
     const avg = avgOf(L), [ev, eu] = effParts(avg);
-    $('#heroEff').innerHTML = avg ? `${ev} <small>${eu}</small>` : '–';
-    $('#heroEffSub').textContent = L.length ? 'Last tank ' + effText(L.at(-1).kmpl) : 'After 2 full tanks';
-
-    // monthly budget: one full-width line under the two numbers
-    const budget = +veh().budget || 0, bEl = $('#budget');
-    if (budget) {
-      const day = now.getDate(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const pace = day >= 5 ? spent / day * dim : null, pct = Math.min(100, spent / budget * 100);
-      const over = spent > budget, warn = !over && pace && pace > budget * 1.05;
-      bEl.innerHTML = `<div class="bar ${over ? 'over' : warn ? 'pace' : ''}" role="progressbar" aria-valuenow="${Math.round(spent)}" aria-valuemin="0" aria-valuemax="${budget}" aria-label="Monthly budget used"><div style="width:${pct}%"></div></div>
-        <div class="row2"><span>${over ? `<b class="bad">RM ${num(spent - budget, 0)} over budget</b>` : warn ? `<b class="warnt">On pace for RM ${num(pace, 0)}</b>` : `RM ${num(budget - spent, 0)} left`}</span><span>Budget RM ${num(budget, 0)}</span></div>`;
-    } else bEl.innerHTML = '';
-
-    const last = s.at(-1), nf = nextFill(s, L);
-    $('#heroFoot').innerHTML = (nf?.level != null ? fuelGauge(nf.level) : '') + '<div class="txt">' +
-      (nf?.left != null ? `<div class="range${nf.low ? ' low' : ''}">≈ ${num(nf.left, 0)} <small>km left${nf.low ? ' · fill up soon' : ''}</small></div>` : '') +
-      (nf?.when ? `<div class="next">Next fill ${nf.when}${nf.every ? ` · every ~${nf.every} days` : ''}</div>` : '') +
-      `<div>${nf?.checked ? `Checked dashboard ${daysAgo(nf.checked)}` : `Filled ${daysAgo(last.date)} · ${num(last.odo, 0)} km`}` +
-      ' · <button class="link upd" id="rangeUpd" aria-label="Update the range from your dashboard">Update</button></div></div>';
-
-    renderNudge(s, nf); renderDue(); renderInsights(s, L); renderYirCard(s);
+    $('#effTile').innerHTML = `<span class="k">Your average</span><span class="v">${avg ? `${ev} <small>${eu}</small>` : '–'}</span><span class="s">${L.length ? 'Last tank ' + effText(L.at(-1).kmpl) : 'After 2 full tanks'}</span>`;
 
     // BUDI95 quota: per person, so counted across every vehicle. Warn before the pump when about one fill is left.
-    const quotaNote = (left, saved) => {
-      if (!(+settings.budi.quota)) return '';
-      if (left <= 0.5) return `<b class="bad">Quota used up · RM ${num(+settings.budi.market, 2)}/L</b>`;
-      const fills = entries.filter(isBudi).slice(-5).map(x => x.litres).sort((a, b) => a - b), typical = fills[Math.floor(fills.length / 2)] || 30;
-      if (left < typical * 1.5) { const n = Math.floor(left / typical); return `<b class="warnt">${num(left, 0)} L left · ${n >= 1 ? `about ${n} fill${n > 1 ? 's' : ''}` : 'not a full tank'}</b>`; }
-      return saved >= 1 ? `saved ≈ RM ${num(saved, 0)}` : '';
-    };
-    const qEl = $('#budiLine');
-    if (settings.budi.on && entries.some(isBudi)) {
-      const quota = +settings.budi.quota || 0, used = budiUsed(mk), pct = quota ? Math.min(100, used / quota * 100) : 0;
-      const saved = used * Math.max(0, (+settings.budi.market || 0) - budiPrice());
-      qEl.innerHTML = `<div class="bar budi-bar ${pct >= 100 ? 'over' : pct >= 85 ? 'pace' : ''}" role="progressbar" aria-valuenow="${Math.round(used)}" aria-valuemin="0" aria-valuemax="${quota}" aria-label="BUDI95 quota used this month"><div style="width:${pct}%"></div></div>
-        <div class="row2"><span>BUDI95 ${num(used, 0)} / ${num(quota, 0)} L</span><span>${quotaNote(quota - used, saved)}</span></div>`;
-    } else qEl.innerHTML = '';
+    const q = $('#budiTile'), quota = +settings.budi.quota || 0;
+    q.hidden = !(settings.budi.on && quota && entries.some(isBudi));
+    if (!q.hidden) {
+      const used = budiUsed(mk), left = quota - used, pct = used / quota * 100;
+      const fills = entries.filter(isBudi).slice(-5).map(x => x.litres).sort((x, y) => x - y), typical = fills[Math.floor(fills.length / 2)] || 30, n = Math.floor(left / typical);
+      const note = left <= 0.5 ? `<b class="bad">Quota used up · RM ${num(+settings.budi.market, 2)}/L</b>`
+        : left < typical * 1.5 ? `<b class="warnt">${num(left, 0)} L left · ${n >= 1 ? `about ${n} fill${n > 1 ? 's' : ''}` : 'not a full tank'}</b>`
+        : `${num(left, 0)} L left this month`;
+      q.innerHTML = `<span class="k">BUDI95</span><span class="s">${note}</span>` + meterBar(used, quota, pct >= 100 ? 'over' : pct >= 85 ? 'pace' : '', 'BUDI95 quota used this month');
+    }
+    renderAlerts(s, nf, L);
+  }
+  $('#budiTile').onclick = () => openSettings('budi');
 
-    // period overview
+  /* ---------- stats ---------- */
+  $('#periodChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.period = b.dataset.p; saveSettings(); renderStats(); };
+  function renderStats() {
+    const s = sorted(), L = legs(), last = s.at(-1);
+    $('#statsEmpty').hidden = !!last; $('#statsContent').hidden = !last; if (!last) return;
     const p = settings.period;
     $$('#periodChips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
     const ps = s.filter(x => inPeriod(x.date, p)), pL = L.filter(x => inPeriod(x.date, p));
@@ -648,11 +718,10 @@
     const best = pL.length ? Math.max(...pL.map(x => x.kmpl)) : null, worst = pL.length ? Math.min(...pL.map(x => x.kmpl)) : null;
     const [bv] = effParts(best), [wv] = effParts(worst);
     const pc = myCosts().filter(c => inPeriod(c.date, p)), pOther = pc.reduce((a, c) => a + c.amount, 0), pKm = kmIn(s, p);
+    $('#statTotal').innerHTML = `<div class="k">Fuel spent</div><div class="v">${rm(pSpent)}</div><div class="s">${ps.length} fill-up${ps.length === 1 ? '' : 's'} · ${num(pLitres, 0)} L</div>`;
     const mini = [
-      ['Fuel spent', rm(pSpent), `${ps.length} fill-up${ps.length === 1 ? '' : 's'}`],
-      ['Litres', num(pLitres, 1) + ' L', avgPrice ? 'avg RM ' + num(avgPrice, 2) + '/L' : ''],
-      ['Fuel per km', rmKm ? 'RM ' + num(rmKm, 2) : '–', rmKm ? 'RM ' + num(rmKm * 100, 0) + ' / 100 km' : ''],
       ['Consumption', effText(pAvg), pL.length > 1 ? `best ${bv} · worst ${wv}` : ''],
+      ['Fuel per km', rmKm ? 'RM ' + num(rmKm, 2) : '–', rmKm ? 'RM ' + num(rmKm * 100, 0) + ' / 100 km' : ''],
     ];
     if (pc.length) mini.push(
       ['Car costs', rm(pOther), topCats(pc)],
@@ -689,14 +758,15 @@
     }
     $('#chartNote').innerHTML = note;
     box.innerHTML = html || '<div class="hint">Not enough fill-ups in this period yet.</div>';
+    renderInsights(s);
   }
-  $('#chartTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.chart = b.dataset.c; saveSettings(); renderHome(); };
+  $('#chartTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.chart = b.dataset.c; saveSettings(); renderStats(); };
   let lastW = innerWidth;
-  addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) > 20 && view === 'home') { lastW = innerWidth; renderHome(); } });
+  addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) > 20 && view === 'stats') { lastW = innerWidth; renderStats(); } });
 
-  /* ---------- insights: this week's price change, a drop in km/L, RON95 vs RON97 ---------- */
-  function renderInsights(s, L) {
-    const items = [], sen = v => Math.round(Math.abs(v) * 100);
+  /* ---------- insights (Stats): this week's price change, RON95 vs RON97 ---------- */
+  function renderInsights(s) {
+    const L = legs(), items = [], sen = v => Math.round(Math.abs(v) * 100);
     // 1. pump prices this week, for the fuels you actually use
     const pr = settings.prices;
     if (pr?.prev && daysSince(pr.date) <= 7) {
@@ -709,16 +779,7 @@
       });
       items.push(['⛽', `<b>${L2('This week at the pump', 'Harga pam minggu ini')}</b> (${shortDate(pr.date)}): ${parts.join(' · ')}`]);
     }
-    // 2. km/L dropping: the last 2 tanks against your usual
-    if (L.length >= 5) {
-      const recent = L.slice(-2), base = L.slice(-10, -2).map(x => x.kmpl).sort((a, b) => a - b);
-      const usual = base[Math.floor(base.length / 2)], now = recent.reduce((a, x) => a + x.km, 0) / recent.reduce((a, x) => a + x.litres, 0);
-      const pct = Math.round((now / usual - 1) * 100);
-      if (pct <= -15) items.push(['⚠️', L2(`<b>Your last 2 tanks: ${effText(now)}, ${-pct}% worse than your usual ${effText(usual)}.</b> Check the tyre pressure; if it stays low, a service may be due.`,
-        `<b>2 tangki terakhir: ${effText(now)}, ${-pct}% lebih teruk daripada biasa (${effText(usual)}).</b> Periksa tekanan tayar; jika masih rendah, mungkin perlu servis.`), 'warn']);
-      else if (pct >= 10) items.push(['👍', L2(`Your last 2 tanks were <b>${pct}% better</b> than usual (${effText(now)}).`, `2 tangki terakhir <b>${pct}% lebih baik</b> daripada biasa (${effText(now)}).`)]);
-    }
-    // 3. RON95 vs RON97 for this car: the fuel in the tank for a stretch is the one put in at the start of it
+    // 2. RON95 vs RON97 for this car: the fuel in the tank for a stretch is the one put in at the start of it
     const idx = Object.fromEntries(s.map((x, i) => [x.id, i])), by = {};
     L.forEach(l => { const start = s[idx[l.id] - 1]; if (!start || !['RON95', 'RON97'].includes(start.type)) return;
       const g = by[start.type] ||= { km: 0, litres: 0, rm: 0, n: 0 }; g.km += l.km; g.litres += l.litres; g.rm += l.litres * start.price; g.n++; });
@@ -729,7 +790,7 @@
         `<b>RON97 berbanding RON95 untuk kereta ini:</b> km/L ${d >= 0 ? `${d}% lebih tinggi` : `${-d}% lebih rendah`}, dan RM ${num(Math.abs(dc), 2)} ${dc >= 0 ? 'lebih mahal' : 'lebih murah'} setiap km.${dc > 0.01 ? ' RON95 lebih berbaloi.' : ''}`)]);
     }
     const el = $('#insights'); el.hidden = !items.length;
-    el.innerHTML = items.length ? `<div class="k">${L2('Insights', 'Pemerhatian')}</div>` + items.map(([ic, t, cls]) => `<div class="it ${cls || ''}"><span class="ic">${ic}</span><div>${t}</div></div>`).join('') : '';
+    el.innerHTML = items.length ? items.map(([ic, t, cls]) => `<div class="it ${cls || ''}"><span class="ic">${ic}</span><div>${t}</div></div>`).join('') : '';
   }
 
   /* ---------- car costs ---------- */
@@ -808,7 +869,7 @@
     costs = costs.filter(x => x.id !== id); save(CKEY, costs); openRow = null; refreshView();
     toast('Cost deleted', 'Undo', () => { costs.push(c); save(CKEY, costs); refreshView(); });
   }
-  function refreshView() { if (view === 'home') renderHome(); if (view === 'history') renderHistory(); if (view === 'settings') renderSettings(); }
+  function refreshView() { if (view === 'home') renderHome(); if (view === 'stats') renderStats(); if (view === 'history') renderHistory(); if (view === 'settings') renderSettings(); }
   $('#addCostLink').onclick = () => openCost();
   $('#histTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.histTab = b.dataset.h; saveSettings(); renderHistory(); };
   document.addEventListener('click', e => { if (e.target.closest('#histAddCost')) openCost(); });
@@ -857,18 +918,14 @@
     if (dueDate) parts.push(daysLeft < 0 ? `was due ${shortDate(dueDate)}` : daysLeft === 0 ? 'due today' : `by ${shortDate(dueDate)}`);
     return { overdue, soon, order: Math.min(daysLeft ?? Infinity, kmDays ?? Infinity), text: parts.join(' · ') || 'Add when it was last done' };
   }
-  function renderDue() {
-    const rs = (veh().reminders || []).map(r => ({ r, st: remStatus(r) })).filter(x => x.st.soon).sort((a, b) => a.st.order - b.st.order);
-    const el = $('#dueCard'); el.hidden = !rs.length; if (!rs.length) { el.innerHTML = ''; return; }
-    el.innerHTML = '<div class="k">Coming up</div>' + rs.map(({ r, st }) =>
-      `<div class="duerow"><div><b>${esc(r.name)}</b><div class="s${st.overdue ? ' bad' : ''}">${st.text}</div></div><button data-done="${esc(r.id)}">Done</button></div>`).join('');
-  }
-  $('#dueCard').onclick = e => {
+  const dueAlerts = () => (veh().reminders || []).map(r => ({ r, st: remStatus(r) })).filter(x => x.st.soon).sort((a, b) => a.st.order - b.st.order)
+    .map(({ r, st }) => ({ ic: catIcon(r.cat), html: `<b>${esc(r.name)}</b><div class="s${st.overdue ? ' bad' : ''}">${st.text}</div>`, acts: `<button data-done="${esc(r.id)}">Done</button>`, order: st.overdue ? 1 : 4 }));
+  $('#alerts').addEventListener('click', e => {
     const b = e.target.closest('[data-done]'); if (!b) return;
     const r = veh().reminders.find(x => x.id === b.dataset.done); if (!r) return;
     const o = odoNow(); r.lastDate = today(); if (o) r.lastKm = Math.round(o); saveSettings(); renderHome();
     toast(`${r.name} marked done`, 'Add cost', () => openCost(null, { cat: r.cat || 'service', remId: r.id, odo: o }));
-  };
+  });
   function renderRems() {
     const rs = veh().reminders || [];
     $('#remList').innerHTML = rs.length ? rs.map(r => {
@@ -1128,16 +1185,12 @@
   const yirOf = year => FC.yearSummary({ s: sorted(), L: legs(), costs: myCosts(), year, isBudi, budiPrice: budiPrice(), market: +settings.budi.market || 0 });
   // Dec: this year so far; Jan: the year that just ended
   const yirSeason = () => { const d = new Date(), m = d.getMonth(); return m === 11 ? d.getFullYear() : m === 0 ? d.getFullYear() - 1 : null; };
-  function renderYirCard(s) {
-    const el = $('#yirCard'), y = yirSeason(), key = veh().id + ':' + y;
-    const sum = y && !(settings.yirSeen || []).includes(key) ? yirOf(y) : null;
-    el.hidden = !(sum && sum.fills >= 5);
-    if (el.hidden) { el.innerHTML = ''; return; }
-    el.innerHTML = '<div style="font-size:28px">🎉</div><div class="t"><b>' + L2('Your ' + y + ' in Fuel Log', y + ' anda dalam Fuel Log') + '</b>'
-      + L2(sum.fills + ' fill-ups, ' + rm(sum.spent) + ' on fuel. See your year in one picture.', sum.fills + ' isian, ' + rm(sum.spent) + ' untuk minyak. Lihat tahun anda dalam satu gambar.')
-      + '</div><button class="primary" id="yirSee">' + L2('See it', 'Lihat') + '</button><button class="x" id="yirHide" aria-label="Hide">×</button>';
-    $('#yirSee').onclick = () => openYir(y);
-    $('#yirHide').onclick = () => { settings.yirSeen = [...(settings.yirSeen || []), key].slice(-20); saveSettings(); el.hidden = true; };
+  const yirKey = () => veh().id + ':' + yirSeason();
+  function yirAlert() {
+    const y = yirSeason(), sum = y && !(settings.yirSeen || []).includes(yirKey()) ? yirOf(y) : null;
+    if (!(sum && sum.fills >= 5)) return null;
+    return { ic: '🎉', order: 5, html: '<b>' + L2('Your ' + y + ' in Fuel Log', y + ' anda dalam Fuel Log') + '</b><div class="s">' + L2('See your year in one picture', 'Lihat tahun anda dalam satu gambar') + '</div>',
+      acts: '<button class="later" data-yir="hide">' + L2('Hide', 'Sembunyi') + '</button><button data-yir="see">' + L2('See it', 'Lihat') + '</button>' };
   }
   function openYir(year) {
     const years = FC.yearsWithData(sorted());
@@ -1206,29 +1259,48 @@
     if (res === 'downloaded') toast('Image saved');
   };
 
-  // One reminder at a time above the summary: a fill-up you may have forgotten to log, else a backup that's due.
+  // Home shows one thing that needs you at a time, the most urgent first; the rest open with "more".
   const daysSince = d => Math.round((new Date(today() + 'T00:00') - new Date(d + 'T00:00')) / 864e5);
-  function renderNudge(s, nf) {
-    const el = $('#homeNote'), last = s.at(-1), since = daysSince(last.date);
+  let showAll = false;
+  function renderAlerts(s, nf, L) {
+    const list = dueAlerts(), last = s.at(-1), since = daysSince(last.date);
+    // a fill-up you may have forgotten to log
     const gaps = s.slice(-7).map((x, i, a) => i ? daysSince(a[i - 1].date) - daysSince(x.date) : null).filter(g => g > 0);
     const every = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 10;
-    let html = '';
     const emptyByNow = nf?.left === 0 && !nf.checked && since >= 2;
-    if (veh().nudged !== last.id && (emptyByNow || since >= Math.max(7, Math.round(every * 1.6)))) {
-      html = `<div class="msg">${emptyByNow ? 'By our estimate your tank is about empty' : `It's been <b>${since} days</b> since your last fill-up`}. Isi minyak and forgot to log it?</div>
-        <div class="acts"><button class="later" data-nudge="fill">Not yet</button><button class="primary" data-go="add">Log it</button></div>`;
-    } else {
-      const total = entries.length + costs.length, lb = settings.lastBackup, snooze = settings.backupSnooze;
-      const due = total >= 5 && (!lb || daysSince(lb) >= 30) && !(snooze && snooze > today());
-      if (due) html = `<div class="msg">${lb ? `Last backup <b>${daysAgo(lb)}</b>` : `<b>${total} fill-ups</b> are only on this phone`}. Save a backup in case you change phones.</div>
-        <div class="acts"><button class="later" data-nudge="backup">Later</button><button class="primary" id="nudgeBackup">Back up</button></div>`;
+    if (veh().nudged !== last.id && (emptyByNow || since >= Math.max(7, Math.round(every * 1.6))))
+      list.push({ ic: '⛽', order: 0, html: emptyByNow ? 'By our estimate your tank is about empty. Isi minyak and forgot to log it?' : `It's been <b>${since} days</b> since your last fill-up. Isi minyak and forgot to log it?`,
+        acts: '<button class="later" data-nudge="fill">Not yet</button><button data-go="add">Log it</button>' });
+    // no tank size: the gauge can't work
+    if (nf?.left == null && !+veh().tank) list.push({ ic: '🛢️', order: 2, html: L2('Add your tank size to see how far you can go.', 'Tambah saiz tangki untuk lihat berapa jauh lagi anda boleh pergi.'), acts: '<button data-set="vehicle">' + L2('Add it', 'Tambah') + '</button>' });
+    // the last 2 tanks against your usual
+    if (L.length >= 5) {
+      const recent = L.slice(-2), base = L.slice(-10, -2).map(x => x.kmpl).sort((a, b) => a - b);
+      const usual = base[Math.floor(base.length / 2)], now = recent.reduce((a, x) => a + x.km, 0) / recent.reduce((a, x) => a + x.litres, 0);
+      const pct = Math.round((now / usual - 1) * 100);
+      if (pct <= -15) list.push({ ic: '🛞', order: 3, html: L2(`<b>Last 2 tanks ${-pct}% below usual</b><div class="s">Check the tyre pressure first. If it stays low, a service may be due.</div>`,
+        `<b>2 tangki terakhir ${-pct}% di bawah biasa</b><div class="s">Periksa tekanan tayar dahulu. Jika masih rendah, mungkin perlu servis.</div>`), acts: '' });
+      else if (pct >= 10) list.push({ ic: '👍', order: 7, html: L2(`Your last 2 tanks were <b>${pct}% better</b> than usual.`, `2 tangki terakhir <b>${pct}% lebih baik</b> daripada biasa.`), acts: '' });
     }
-    el.innerHTML = html; el.hidden = !html;
+    // a backup that's due
+    const total = entries.length + costs.length, lb = settings.lastBackup, snooze = settings.backupSnooze;
+    if (total >= 5 && (!lb || daysSince(lb) >= 30) && !(snooze && snooze > today()))
+      list.push({ ic: '💾', order: 6, html: lb ? L2(`Your last backup was <b>${daysAgo(lb)}</b>.`, `Sandaran terakhir <b>${T(daysAgo(lb))}</b>.`) : L2('Your log is only on this phone. Keep a backup.', 'Rekod anda hanya ada di telefon ini. Simpan sandaran.'),
+        acts: '<button class="later" data-nudge="backup">Later</button><button id="nudgeBackup">Back up</button>' });
+    const yir = yirAlert(); if (yir) list.push(yir);
+    list.sort((a, b) => a.order - b.order);
+    const rest = list.length - 1;
+    $('#alerts').innerHTML = (showAll ? list : list.slice(0, 1)).map(x => `<div class="alert"><span class="ic" aria-hidden="true">${x.ic}</span><div class="msg">${x.html}</div>${x.acts ? `<div class="acts">${x.acts}</div>` : ''}</div>`).join('') +
+      (rest > 0 ? `<button class="link morealerts" data-more aria-expanded="${showAll}">${showAll ? L2('Show less', 'Tunjuk kurang') : L2(`${rest} more`, `${rest} lagi`)}</button>` : '');
   }
-  $('#homeNote').addEventListener('click', e => {
+  $('#alerts').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.nudge === 'fill') { veh().nudged = sorted().at(-1)?.id; saveSettings(); $('#homeNote').hidden = true; }
-    if (b.dataset.nudge === 'backup') { const d = new Date(); d.setDate(d.getDate() + 7); settings.backupSnooze = localISO(d); saveSettings(); $('#homeNote').hidden = true; }
+    if ('more' in b.dataset) { showAll = !showAll; renderHome(); }
+    if (b.dataset.set) openSettings(b.dataset.set);
+    if (b.dataset.yir === 'see') openYir(yirSeason());
+    if (b.dataset.yir === 'hide') { settings.yirSeen = [...(settings.yirSeen || []), yirKey()].slice(-20); saveSettings(); renderHome(); }
+    if (b.dataset.nudge === 'fill') { veh().nudged = sorted().at(-1)?.id; saveSettings(); renderHome(); }
+    if (b.dataset.nudge === 'backup') { const d = new Date(); d.setDate(d.getDate() + 7); settings.backupSnooze = localISO(d); saveSettings(); renderHome(); }
     if (b.id === 'nudgeBackup') backup().then(ok => ok && renderHome());
   });
 
@@ -1289,29 +1361,6 @@
     saveSettings(); checkDlg.close(); renderHome(); toast('Range updated');
   };
 
-  // Small fuel gauge dial like the one on the dashboard: needle sweeps from 0 (left) to 1 (right),
-  // with the same marks as the vehicle's gauge and a red zone in the last step.
-  function fuelGauge(level) {
-    const cx = 52, cy = 54, r = 42, n = steps(), red = 1 / n;
-    const pt = (f, rr) => { const a = Math.PI * (1 - f); return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)]; };
-    const arc = (f0, f1, rr) => { const [x0, y0] = pt(f0, rr), [x1, y1] = pt(f1, rr); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${rr} ${rr} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-    const ticks = Array.from({ length: n + 1 }, (_, i) => {
-      const kind = tickKind(i, n), len = kind === 'l' ? 10 : kind === 'm' ? 7 : 4.5, f = i / n;
-      const [x0, y0] = pt(f, r - len), [x1, y1] = pt(f, r - 1);
-      return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="var(--tick)" stroke-width="${kind === 'l' ? 2.2 : 1.4}" stroke-linecap="round"/>`;
-    }).join('');
-    const [nx, ny] = pt(level, r - 11), low = level <= red;
-    return `<svg class="fuelgauge" viewBox="0 0 104 64" role="img" aria-label="Estimated fuel left: about ${Math.round(level * 100)}%">
-      <path d="${arc(0, 1, r)}" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>
-      <path d="${arc(0, red, r)}" fill="none" stroke="var(--danger)" stroke-width="4" stroke-linecap="round"/>
-      ${level > red + .01 ? `<path d="${arc(red, level, r)}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>` : ''}
-      ${ticks}
-      <text x="6" y="63">0</text><text x="98" y="63" text-anchor="end">1</text>
-      <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${low ? 'var(--danger)' : 'var(--needle)'}" stroke-width="2.6" stroke-linecap="round"/>
-      <circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--card)" stroke="var(--needle)" stroke-width="2"/>
-    </svg>`;
-  }
-
   // Charts are drawn at the real on-screen width so text stays a readable 11px on phones.
   function barChart(data, W) {
     const H = 170, P = { l: 4, r: 4, t: 20, b: 22 }, max = Math.max(...data.map(d => d.value)) || 1;
@@ -1319,7 +1368,7 @@
     const x0 = P.l + ((W - P.l - P.r) - bw * data.length) / 2;
     const bars = data.map((d, i) => {
       const h = Math.max(2, (H - P.t - P.b) * d.value / max), x = x0 + i * bw + gap / 2, y = H - P.b - h, cx = x + (bw - gap) / 2;
-      return `<rect x="${x}" y="${y}" width="${bw - gap}" height="${h}" rx="4" fill="var(--accent)"><title>${d.tip}</title></rect>
+      return `<rect x="${x}" y="${y}" width="${bw - gap}" height="${h}" rx="4" fill="var(--fill)"><title>${d.tip}</title></rect>
         <text x="${cx}" y="${y - 6}" text-anchor="middle">${Math.round(d.value)}</text>
         <text x="${cx}" y="${H - 6}" text-anchor="middle">${d.label}</text>`;
     }).join('');
@@ -1349,6 +1398,8 @@
     $$('#histTabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.h === tab));
     if (tab === 'costs') return renderCosts();
     $('#historyHint').textContent = 'Tap a fill-up to edit · swipe left to delete';
+    const usual = {}; let common = '', avg = avgOf(legs());
+    sorted().forEach(x => { usual[x.type] = (usual[x.type] || 0) + 1; if (!common || usual[x.type] > usual[common]) common = x.type; });
     const L = Object.fromEntries(legs().map(x => [x.id, x])), s = sorted().reverse();
     $('#historyHint').hidden = !s.length;
     if (!s.length) {
@@ -1364,16 +1415,17 @@
       return `<div class="month"><div class="mh"><b>${name}</b><span>${rm(tot)} · ${num(lit, 0)} L</span></div><div class="list">` +
         g.items.map(x => {
           const leg = L[x.id], tags = [];
-          if (isBudi(x)) tags.push('<span class="pill">BUDI95</span>');
+          if (x.type !== common) tags.push(`<span class="pill">${esc(x.type)}</span>`); // only what's unusual
           if (!x.full) tags.push('<span class="pill w">partial</span>');
           if (x.missed) tags.push('<span class="pill w">after missed</span>');
-          const meta = [num(x.odo, 0) + ' km', num(x.litres, 2) + ' L', esc(x.type), x.station ? esc(x.station) : ''].filter(Boolean).join(' · ');
+          const meta = [num(x.litres, 1) + ' L', num(x.odo, 0) + ' km', x.station ? esc(x.station) : ''].filter(Boolean).join(' · ');
+          const d = leg && avg ? leg.kmpl / avg - 1 : 0, how = d >= .05 ? 'up' : d <= -.05 ? 'dn' : '';
           return `<div class="swipe" data-id="${esc(x.id)}"><button class="del" tabindex="-1">Delete</button>
             <div class="front" role="button" tabindex="0" aria-label="Edit fill-up on ${fmtDate(x.date)}">
               <div class="t">${fmtDay(x.date)}${x.hasReceipt ? '<button class="rcpt" aria-label="View receipt" title="View receipt">🧾</button>' : ''}${tags.join('')}</div>
-              <div class="amt">${rm(x.total)}<span class="editmark" aria-hidden="true">✎</span></div>
+              <div class="amt">${rm(x.total)}</div>
               <div class="m">${meta}</div>
-              <div class="eff">${leg ? effText(leg.kmpl) : ''}</div>
+              <div class="eff ${how}">${leg ? effText(leg.kmpl) : ''}</div>
             </div></div>`;
         }).join('') + '</div></div>';
     }).join('');
@@ -1438,17 +1490,27 @@
     const t = settings.theme || 'auto';
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     const night = isNight();
-    $('meta[name="theme-color"]').setAttribute('content', night ? '#060708' : '#f4f6f5');
-    $('#themeBtn').setAttribute('aria-label', night ? 'Switch to day mode' : 'Switch to night mode');
+    $('meta[name="theme-color"]').setAttribute('content', night ? '#07191f' : '#eef3f4');
     $$('#themeTabs button').forEach(b => b.setAttribute('aria-checked', b.dataset.t === t));
   }
-  $('#themeBtn').onclick = () => { settings.theme = isNight() ? 'light' : 'dark'; saveSettings(); applyTheme(); toast(isNight() ? 'Night mode' : 'Day mode'); };
   $('#themeTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.theme = b.dataset.t; saveSettings(); applyTheme(); };
   darkMQ.addEventListener?.('change', applyTheme);
 
   /* ---------- settings & data ---------- */
+  // One line under each section, so most things can be read without opening anything
+  function setSums() {
+    const v = veh(), pr = settings.prices, rs = (v.reminders || []).map(r => ({ r, st: remStatus(r) })).sort((a, b) => a.st.order - b.st.order);
+    $('#sum-vehicle').textContent = v.name + ' · ' + (+v.tank ? L2(`${v.tank} L tank`, `tangki ${v.tank} L`) : L2('tank size not set', 'saiz tangki belum ditetapkan'));
+    $('#sum-reminders').textContent = rs.length ? `${T(rs[0].r.name)} ${T(rs[0].st.text)}` : L2('None yet', 'Belum ada');
+    $('#sum-budi').textContent = settings.budi.on ? L2(`${num(+settings.budi.quota, 0)} L a month at RM ${num(budiPrice(), 2)}`, `${num(+settings.budi.quota, 0)} L sebulan pada RM ${num(budiPrice(), 2)}`) : L2('Off', 'Tidak digunakan');
+    $('#sum-prices').textContent = `RON95 RM ${num(pr?.ron95 ?? +settings.budi.market, 2)}` + (pr?.ron97 ? ` · RON97 RM ${num(pr.ron97, 2)}` : '');
+    const th = settings.theme || 'auto';
+    $('#sum-display').textContent = [th === 'light' ? L2('Day', 'Siang') : th === 'dark' ? L2('Night', 'Malam') : 'Auto', LANG === 'ms' ? 'Bahasa Melayu' : 'English', settings.unit === 'l100' ? 'L/100 km' : 'km/L'].join(' · ');
+    $('#sum-data').textContent = settings.lastBackup ? L2(`Backed up ${daysAgo(settings.lastBackup)}`, `Disandarkan ${T(daysAgo(settings.lastBackup))}`) : L2('Not backed up yet', 'Belum disandarkan');
+  }
+  $('#view-settings').addEventListener('input', () => setTimeout(setSums)); $('#view-settings').addEventListener('click', () => setTimeout(setSums));
   function renderSettings() {
-    const v = veh();
+    const v = veh(); setSums();
     $('#s-veh').innerHTML = settings.vehicles.map(x => `<option value="${esc(x.id)}"${x.id === v.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
     $('#s-vehRow').hidden = settings.vehicles.length < 2;
     $('#s-name').value = v.name; $('#s-tank').value = v.tank; $('#s-budget').value = v.budget; $('#s-steps').value = String(steps());

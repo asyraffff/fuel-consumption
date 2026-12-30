@@ -6,6 +6,11 @@ window.FUEL_LOG_MS = (() => {
 const SAME = new Set(['Fuel Log', 'km/L', 'L/100 km', 'L/100km', 'RM', 'BUDI95', 'RON95', 'RON97', 'RON100', 'Diesel', 'Auto', 'Data',
   'Bahasa Melayu', 'English', 'Isi minyak', 'Odometer', 'Odometer (km)', 'TNG', '© OpenStreetMap contributors', 'OpenStreetMap', 'data.gov.my']);
 const MS = {
+  'Your usual amounts': 'Jumlah biasa anda', 'Nothing to show yet': 'Belum ada apa-apa', 'How much did you pay?': 'Berapa anda bayar?',
+  'Your spending and consumption charts appear here once you log a fill-up.': 'Carta belanja dan penggunaan akan dipaparkan di sini selepas anda merekod isian.',
+  'Gauge before filling': 'Meter sebelum isi', 'Gauge after filling': 'Meter selepas isi', 'Tap or slide to where your fuel needle pointed.': 'Ketik atau leret ke tempat jarum minyak menunjuk.',
+  'Details': 'Butiran', '+ Add reminder': '+ Tambah peringatan', 'Display and language': 'Paparan dan bahasa', 'Data and backup': 'Data dan sandaran', 'Stats': 'Statistik',
+  'Tap to enter the km on your dashboard': 'Ketik untuk masukkan km di papan pemuka', 'Your average': 'Purata anda', 'Fill up soon': 'Isi segera', 'Fuel gauge': 'Meter minyak',
   'Spent this month': 'Belanja bulan ini',
   '🧭 Trip cost': '🧭 Kos perjalanan', 'Trip cost': 'Kos perjalanan', 'From': 'Dari', 'To': 'Ke', '📍 Where I am': '📍 Lokasi saya',
   'Town, e.g. Shah Alam': 'Bandar, cth. Shah Alam', 'Town, e.g. Ipoh': 'Bandar, cth. Ipoh', 'Towns': 'Bandar',
@@ -110,6 +115,8 @@ const MS = {
 const tw = w => MS[w] ?? w;
 // Patterns for text with numbers, dates or names in it. Applied in order to whatever didn't match exactly.
 const RULES = [
+  [/^RM (.+) over budget$/, 'RM $1 melebihi bajet'], [/^On pace for RM (.+)$/, 'Dijangka RM $1 bulan ini'], [/^RM (.+) left$/, 'Baki RM $1'],
+  [/^(.+) L left this month$/, '$1 L lagi bulan ini'],
   [/^Last fill-up: (.+) km \((.+)\)$/, 'Isian terakhir: $1 km ($2)'],
   [/^Lower than your last fill-up \((.+) km\)\. Check for a typo\.$/, 'Lebih rendah daripada isian terakhir ($1 km). Semak jika tersalah taip.'],
   [/^\+(.+) km since last fill-up\. That's a lot, check for a typo\.$/, '+$1 km sejak isian terakhir. Banyak tu, semak jika tersalah taip.'],
